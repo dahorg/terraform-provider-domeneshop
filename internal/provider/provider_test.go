@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"sync"
 	"testing"
@@ -40,17 +41,19 @@ func testAccPreCheck(t *testing.T) {
 var (
 	testAccProviderOnce     sync.Once
 	testAccProviderInstance *schema.Provider
+	testAccProviderErr      error
 )
 
 // testAccProvider returns a provider configured from the environment, for
 // checks that call the API outside of a Terraform run (e.g. CheckDestroy).
-func testAccProvider() *schema.Provider {
+func testAccProvider() (*schema.Provider, error) {
 	testAccProviderOnce.Do(func() {
 		p := New("dev")()
 		if diags := p.Configure(context.Background(), terraform.NewResourceConfigRaw(nil)); diags.HasError() {
-			panic(diags[0].Summary)
+			testAccProviderErr = fmt.Errorf("error configuring provider: %s", diags[0].Summary)
+			return
 		}
 		testAccProviderInstance = p
 	})
-	return testAccProviderInstance
+	return testAccProviderInstance, testAccProviderErr
 }

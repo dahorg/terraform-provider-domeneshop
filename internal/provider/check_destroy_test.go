@@ -9,7 +9,11 @@ import (
 )
 
 func testAccCheckRecordDestroy(s *terraform.State) error {
-	c := testAccProvider().Meta().(*apiClient)
+	p, err := testAccProvider()
+	if err != nil {
+		return err
+	}
+	c := p.Meta().(*apiClient)
 	auth := c.authContext(context.Background())
 
 	for _, rs := range s.RootModule().Resources {
@@ -39,7 +43,11 @@ func testAccCheckRecordDestroy(s *terraform.State) error {
 }
 
 func testAccCheckForwardDestroy(s *terraform.State) error {
-	c := testAccProvider().Meta().(*apiClient)
+	p, err := testAccProvider()
+	if err != nil {
+		return err
+	}
+	c := p.Meta().(*apiClient)
 	auth := c.authContext(context.Background())
 
 	for _, rs := range s.RootModule().Resources {

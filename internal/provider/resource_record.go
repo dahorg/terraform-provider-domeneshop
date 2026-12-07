@@ -236,6 +236,8 @@ func resourceRecordRead(ctx context.Context, d *schema.ResourceData, meta interf
 	d.Set("ttl", resp.GetTtl())
 
 	for field, value := range flattenRecordFields(resp) {
+		// The keys come from flattenRecordFields, which only returns schema fields.
+		//lintignore:R001
 		d.Set(field, value)
 	}
 
