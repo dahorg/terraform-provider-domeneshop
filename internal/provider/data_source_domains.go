@@ -103,7 +103,7 @@ func dataSourceDomains() *schema.Resource {
 
 func dataSourceDomainsRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domain := d.Get("domain").(string)
 

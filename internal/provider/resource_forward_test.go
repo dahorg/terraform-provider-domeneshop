@@ -12,10 +12,10 @@ import (
 func TestAccResourceForward(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandString(6)
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckForwardDestroy,
 		Steps: []resource.TestStep{
 			{
 				// test create
@@ -45,10 +45,10 @@ func TestAccResourceForward_Import(t *testing.T) {
 		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)
 	}
 	host := acctest.RandString(6)
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckForwardDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceForwardImportConfig(domainID, host),

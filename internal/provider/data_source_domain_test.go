@@ -10,7 +10,7 @@ import (
 
 func TestAccDataSourceDomain(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
 		Steps: []resource.TestStep{

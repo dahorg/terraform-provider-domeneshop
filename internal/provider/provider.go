@@ -51,7 +51,20 @@ func New(version string) func() *schema.Provider {
 
 type apiClient struct {
 	client *domeneshop.APIClient
-	auth   context.Context
+	token  string
+	secret string
+}
+
+// authContext derives a request context from the given Terraform operation
+// context, so that cancellation and timeouts propagate to API calls.
+func (c *apiClient) authContext(ctx context.Context) context.Context {
+	// With the HTTP Basic Auth authentication method,
+	// the token is the username, and the secret is the password.
+	// See https://api.domeneshop.no/docs/#section/Authentication/basicAuth
+	return context.WithValue(ctx, domeneshop.ContextBasicAuth, domeneshop.BasicAuth{
+		UserName: c.token,
+		Password: c.secret,
+	})
 }
 
 func configure(version string, p *schema.Provider) func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
@@ -62,17 +75,10 @@ func configure(version string, p *schema.Provider) func(context.Context, *schema
 		config.HTTPClient.Transport = logging.NewTransport("Domeneshop", config.HTTPClient.Transport)
 
 		client := domeneshop.NewAPIClient(config)
-		auth := context.WithValue(context.Background(), domeneshop.ContextBasicAuth, domeneshop.BasicAuth{
-			// With the HTTP Basic Auth authentication method,
-			// the token is the username, and the secret is the password.
-			// See https://api.domeneshop.no/docs/#section/Authentication/basicAuth
-			UserName: d.Get("token").(string),
-			Password: d.Get("secret").(string),
-		})
-
 		return &apiClient{
 			client: client,
-			auth:   auth,
+			token:  d.Get("token").(string),
+			secret: d.Get("secret").(string),
 		}, nil
 	}
 }

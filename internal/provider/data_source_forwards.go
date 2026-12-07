@@ -50,7 +50,7 @@ func dataSourceForwards() *schema.Resource {
 
 func dataSourceForwardsRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 

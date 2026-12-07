@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strconv"
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
@@ -17,9 +16,9 @@ func dataSourceRecords() *schema.Resource {
 
 		Schema: map[string]*schema.Schema{
 			"domain_id": {
-				Description: "Only return domains whose `domain` field includes this string.",
+				Description: "ID of the domain.",
 				Type:        schema.TypeInt,
-				Optional:    true,
+				Required:    true,
 			},
 			"host": {
 				Description: "Only return records whose `host` field matches this string.",
@@ -121,7 +120,7 @@ func dataSourceRecords() *schema.Resource {
 
 func dataSourceRecordsRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 	host := d.Get("host").(string)
@@ -129,36 +128,22 @@ func dataSourceRecordsRead(ctx context.Context, d *schema.ResourceData, meta int
 
 	resp, _, err := client.DnsApi.GetRecords(auth, domainID).Host(host).Type_(recordType).Execute()
 	if err.Error() != "" {
-		return diag.Errorf("error getting domains: %s %s", err.Error(), err.Body())
+		return diag.Errorf("error getting DNS records (domain ID: %d): %s %s", domainID, err.Error(), err.Body())
 	}
 
 	var records []interface{}
 	for _, v := range resp {
-		priority, _ := strconv.Atoi(v.GetPriority())
-		weight, _ := strconv.Atoi(v.GetWeight())
-		port, _ := strconv.Atoi(v.GetPort())
-		flags, _ := strconv.Atoi(v.GetFlags())
-		alg, _ := strconv.Atoi(v.GetAlg())
-		digest, _ := strconv.Atoi(v.GetDigest())
-		usage, _ := strconv.Atoi(v.GetUsage())
-		selector, _ := strconv.Atoi(v.GetSelector())
-		dtype, _ := strconv.Atoi(v.GetDtype())
-		records = append(records, map[string]interface{}{
-			"id":       v.GetId(),
-			"host":     v.GetHost(),
-			"ttl":      v.GetTtl(),
-			"type":     v.GetType(),
-			"data":     v.GetData(),
-			"priority": priority,
-			"weight":   weight,
-			"port":     port,
-			"flags":    flags,
-			"alg":      alg,
-			"digest":   digest,
-			"usage":    usage,
-			"selector": selector,
-			"dtype":    dtype,
-		})
+		record := map[string]interface{}{
+			"id":   v.GetId(),
+			"host": v.GetHost(),
+			"ttl":  v.GetTtl(),
+			"type": v.GetType(),
+			"data": v.GetData(),
+		}
+		for field, value := range flattenRecordFields(v) {
+			record[field] = value
+		}
+		records = append(records, record)
 	}
 
 	d.Set("records", records)

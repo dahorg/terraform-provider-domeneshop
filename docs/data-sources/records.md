@@ -19,9 +19,12 @@ data "domeneshop_records" "example" {
 
 ## Schema
 
+### Required
+
+- **domain_id** (Number) ID of the domain.
+
 ### Optional
 
-- **domain_id** (Number) Only return domains whose `domain` field includes this string.
 - **host** (String) Only return records whose `host` field matches this string.
 - **id** (String) The ID of this resource.
 - **type** (String) Only return records whose `type` field matches this string.
