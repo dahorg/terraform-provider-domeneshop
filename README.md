@@ -2,12 +2,12 @@
 
 # Terraform Provider Domeneshop
 
-Available in the [Terraform Registry](https://registry.terraform.io/providers/innovationnorway/domeneshop/latest).
+Available in the [Terraform Registry](https://registry.terraform.io/providers/dahorg/domeneshop/latest).
 
 ## Requirements
 
 -	[Terraform](https://www.terraform.io/downloads.html) >= 0.13.x
--	[Go](https://golang.org/doc/install) >= 1.15
+-	[Go](https://golang.org/doc/install) >= 1.16 (CI and releases use the latest stable Go)
 
 ## Building The Provider
 
@@ -60,6 +60,33 @@ resource "domeneshop_record" "example" {
   type      = "A"
   data      = "192.0.2.56"
   ttl       = 300
+}
+```
+
+## Releasing
+
+Push a tag matching `v*` (e.g. `v0.2.0`) and the `Release` workflow publishes a
+signed GitHub release (zipped binaries for every platform, `SHA256SUMS`, its
+`.sig` and the registry manifest). The Terraform Registry picks up new releases
+automatically.
+
+The workflow needs these repository secrets and fails without them:
+
+- `GPG_PRIVATE_KEY`: ASCII-armoured **RSA** private key (the Registry does not
+  accept ECC keys such as ed25519) whose public key is added to the `dahorg`
+  namespace in the [Registry settings](https://registry.terraform.io/settings/gpg-keys).
+- `PASSPHRASE`: its passphrase (leave empty if the key has none).
+
+Use it as:
+
+```hcl
+terraform {
+  required_providers {
+    domeneshop = {
+      source  = "dahorg/domeneshop"
+      version = "~> 0.2"
+    }
+  }
 }
 ```
 
