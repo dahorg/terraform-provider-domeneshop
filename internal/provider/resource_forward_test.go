@@ -9,7 +9,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 )
 
-func TestAccResourceForward(t *testing.T) {
+func TestAccResourceForward_basic(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandString(6)
 	resource.Test(t, resource.TestCase{
@@ -39,7 +39,7 @@ func TestAccResourceForward(t *testing.T) {
 	})
 }
 
-func TestAccResourceForward_Import(t *testing.T) {
+func TestAccResourceForward_RoundTrip(t *testing.T) {
 	domainID := os.Getenv("DOMENESHOP_DOMAIN_ID")
 	if domainID == "" {
 		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)

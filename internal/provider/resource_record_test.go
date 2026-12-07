@@ -201,7 +201,7 @@ func TestAccResourceRecord_TLSA(t *testing.T) {
 	})
 }
 
-func TestAccResourceRecord_Import(t *testing.T) {
+func TestAccResourceRecord_RoundTrip(t *testing.T) {
 	domainID := os.Getenv("DOMENESHOP_DOMAIN_ID")
 	if domainID == "" {
 		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)
