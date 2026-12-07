@@ -1,85 +1,121 @@
-# This GitHub action runs your tests for each commit push and/or PR. Optionally
-# you can turn it on using a cron schedule for regular testing.
-#
+# Builds, vets and tests the provider on every push and pull request, and
+# checks that the release configuration still produces binaries for every
+# platform. Acceptance tests (which create real DNS records) only run when the
+# DOMENESHOP_* secrets are configured.
 name: Tests
+
 on:
   pull_request:
     paths-ignore:
       - "README.md"
+      - "CHANGELOG.md"
   push:
+    branches:
+      - main
     paths-ignore:
       - "README.md"
-  # For systems with an upstream API that could drift unexpectedly (like most SaaS systems, etc.),
-  # we recommend testing at a regular interval not necessarily tied to code changes. This will
-  # ensure you are alerted to something breaking due to an API change, even if the code did not
-  # change.
-  schedule:
-    - cron: "0 13 * * *"
+      - "CHANGELOG.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  # ensure the code builds...
   build:
     name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Set up Go
-        uses: actions/setup-go@v2.1.3
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
         with:
-          go-version: "1.15"
-        id: go
-
-      - name: Check out code into the Go module directory
-        uses: actions/checkout@v2.3.3
-
-      - name: Get dependencies
-        run: |
-          go mod download
+          go-version: stable
 
       - name: Build
-        run: |
-          go build -v .
+        run: go build -v ./...
 
-  # run acceptance tests in a matrix with Terraform core versions
-  test:
-    name: Matrix Test
+      - name: Vet
+        run: go vet ./...
+
+      - name: Unit tests
+        run: go test -v -cover ./...
+
+  release-check:
+    name: Release snapshot
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      - name: Check GoReleaser config
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: check
+
+      - name: Build snapshot
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean --skip=sign,publish
+
+      - name: Upload snapshot artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshot
+          path: |
+            dist/*.zip
+            dist/*_SHA256SUMS
+          retention-days: 7
+
+  acceptance:
+    name: Acceptance (Terraform ${{ matrix.terraform }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 1 # tests share one real domain
       matrix:
-        # list whatever Terraform versions here you would like to support
         terraform:
-          - "0.13.6"
-          - "0.14.4"
+          - "1.9.*"
+          - "1.13.*"
+    env:
+      DOMENESHOP_TOKEN: ${{ secrets.DOMENESHOP_TOKEN }}
+      DOMENESHOP_SECRET: ${{ secrets.DOMENESHOP_SECRET }}
+      DOMENESHOP_DOMAIN: ${{ secrets.DOMENESHOP_DOMAIN }}
+      DOMENESHOP_DOMAIN_ID: ${{ secrets.DOMENESHOP_DOMAIN_ID }}
     steps:
-      - name: Set up Go
-        uses: actions/setup-go@v2.1.3
+      - name: Skip without credentials
+        if: env.DOMENESHOP_TOKEN == ''
+        run: echo "::notice::DOMENESHOP_* secrets are not set; skipping acceptance tests."
+
+      - uses: actions/checkout@v4
+        if: env.DOMENESHOP_TOKEN != ''
+
+      - uses: actions/setup-go@v5
+        if: env.DOMENESHOP_TOKEN != ''
         with:
-          go-version: "1.15"
-        id: go
+          go-version: stable
 
-      - name: Check out code into the Go module directory
-        uses: actions/checkout@v2.3.3
+      - uses: hashicorp/setup-terraform@v3
+        if: env.DOMENESHOP_TOKEN != ''
+        with:
+          terraform_version: ${{ matrix.terraform }}
+          terraform_wrapper: false
 
-      - name: Get dependencies
-        run: |
-          go mod download
-
-      - name: TF acceptance tests
-        timeout-minutes: 10
+      - name: Acceptance tests
+        if: env.DOMENESHOP_TOKEN != ''
         env:
           TF_ACC: "1"
-          TF_ACC_TERRAFORM_VERSION: ${{ matrix.terraform }}
-
-          # Set whatever additional acceptance test env vars here. You can
-          # optionally use data from your repository secrets using the
-          # following syntax:
-          # SOME_VAR: ${{ secrets.SOME_VAR }}
-          DOMENESHOP_TOKEN: ${{ secrets.DOMENESHOP_TOKEN }}
-          DOMENESHOP_SECRET: ${{ secrets.DOMENESHOP_SECRET }}
-          DOMENESHOP_DOMAIN: ${{ secrets.DOMENESHOP_DOMAIN }}
-          DOMENESHOP_DOMAIN_ID: ${{ secrets.DOMENESHOP_DOMAIN_ID }}
-
-        run: |
-          go test -v -cover ./internal/provider/
+        run: go test -v -cover -timeout 30m ./internal/provider/

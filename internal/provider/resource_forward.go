@@ -53,7 +53,7 @@ func resourceForward() *schema.Resource {
 
 func resourceForwardCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 
@@ -62,35 +62,29 @@ func resourceForwardCreate(ctx context.Context, d *schema.ResourceData, meta int
 		Url:  d.Get("url").(string),
 	}
 
-	if v, ok := d.GetOk("frame"); ok {
-		forward.Frame = domeneshop.PtrBool(v.(bool))
-	}
+	// Always send frame, so that it can be switched back to false.
+	forward.Frame = domeneshop.PtrBool(d.Get("frame").(bool))
 
-	r, err := client.ForwardsApi.CreateForward(auth, domainID).HTTPForward(forward).Execute()
+	_, err := client.ForwardsApi.CreateForward(auth, domainID).HTTPForward(forward).Execute()
 	if err.Error() != "" {
 		return diag.Errorf("error creating HTTP forward: %s %s", err.Error(), err.Body())
 	}
 
-	// The Location header field contains the location of
-	// the the newly created resource.
-	// Location: https://api.domeneshop.no/v0/domains/{domainId}/dns/{host}
-	v := strings.Split(r.Header.Get("Location"), "/")
-	host := v[len(v)-1]
-
-	d.SetId(host)
+	// Forwards are identified by their host within the domain.
+	d.SetId(forward.Host)
 
 	return resourceForwardRead(ctx, d, meta)
 }
 
 func resourceForwardRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 
 	resp, r, err := client.ForwardsApi.GetForward(auth, domainID, d.Id()).Execute()
 	if err.Error() != "" {
-		if r.StatusCode == 404 {
+		if r != nil && r.StatusCode == 404 {
 			d.SetId("")
 			return nil
 		}
@@ -101,16 +95,14 @@ func resourceForwardRead(ctx context.Context, d *schema.ResourceData, meta inter
 	d.Set("host", resp.GetHost())
 	d.Set("url", resp.GetUrl())
 
-	if resp.HasFrame() {
-		d.Set("frame", resp.GetFrame())
-	}
+	d.Set("frame", resp.GetFrame())
 
 	return nil
 }
 
 func resourceForwardUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 
@@ -119,9 +111,8 @@ func resourceForwardUpdate(ctx context.Context, d *schema.ResourceData, meta int
 		Url:  d.Get("url").(string),
 	}
 
-	if v, ok := d.GetOk("frame"); ok {
-		forward.Frame = domeneshop.PtrBool(v.(bool))
-	}
+	// Always send frame, so that it can be switched back to false.
+	forward.Frame = domeneshop.PtrBool(d.Get("frame").(bool))
 
 	_, _, err := client.ForwardsApi.ModifyForward(auth, domainID, d.Id()).HTTPForward(forward).Execute()
 	if err.Error() != "" {
@@ -133,7 +124,7 @@ func resourceForwardUpdate(ctx context.Context, d *schema.ResourceData, meta int
 
 func resourceForwardDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 

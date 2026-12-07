@@ -13,10 +13,10 @@ import (
 func TestAccResourceRecord_A(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				// test create
@@ -45,10 +45,10 @@ func TestAccResourceRecord_A(t *testing.T) {
 func TestAccResourceRecord_AAAA(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				// test create
@@ -67,10 +67,10 @@ func TestAccResourceRecord_AAAA(t *testing.T) {
 func TestAccResourceRecord_CAA(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordCAAConfig(domain, host),
@@ -91,10 +91,10 @@ func TestAccResourceRecord_CNAME(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
 	data := fmt.Sprintf("%s.%s.", host, domain)
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordConfig(domain, host, "CNAME", data),
@@ -112,10 +112,10 @@ func TestAccResourceRecord_CNAME(t *testing.T) {
 func TestAccResourceRecord_MX(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordMXConfig(domain, host),
@@ -135,10 +135,10 @@ func TestAccResourceRecord_NS(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
 	data := fmt.Sprintf("%s.%s.", host, domain)
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordConfig(domain, host, "NS", data),
@@ -156,10 +156,10 @@ func TestAccResourceRecord_NS(t *testing.T) {
 func TestAccResourceRecord_SRV(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordSRVConfig(domain, host),
@@ -180,10 +180,10 @@ func TestAccResourceRecord_SRV(t *testing.T) {
 func TestAccResourceRecord_TLSA(t *testing.T) {
 	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("_443._tcp.test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordTLSAConfig(domain, host),
@@ -201,16 +201,16 @@ func TestAccResourceRecord_TLSA(t *testing.T) {
 	})
 }
 
-func TestAccResourceRecord_Import(t *testing.T) {
+func TestAccResourceRecord_RoundTrip(t *testing.T) {
 	domainID := os.Getenv("DOMENESHOP_DOMAIN_ID")
 	if domainID == "" {
 		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)
 	}
 	host := acctest.RandomWithPrefix("test")
-	resource.UnitTest(t, resource.TestCase{
+	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
 		ProviderFactories: providerFactories,
-		// TODO: CheckDestroy: ,
+		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
 				Config: testAccResourceRecordImportConfig(domainID, host),

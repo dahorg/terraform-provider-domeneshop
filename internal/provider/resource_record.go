@@ -117,12 +117,19 @@ func resourceRecord() *schema.Resource {
 	}
 }
 
-func resourceRecordCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
-	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+// recordTypeFields lists the type-specific fields that apply to each record
+// type. These are always sent to the API (including zero values, such as an
+// MX priority of 0), and always read back so that out-of-band changes are
+// detected.
+var recordTypeFields = map[string][]string{
+	"MX":   {"priority"},
+	"SRV":  {"priority", "weight", "port"},
+	"CAA":  {"flags", "tag"},
+	"DS":   {"tag", "alg", "digest"},
+	"TLSA": {"usage", "selector", "dtype"},
+}
 
-	domainID := int32(d.Get("domain_id").(int))
-
+func expandRecord(d *schema.ResourceData) domeneshop.DNSRecord {
 	record := domeneshop.DNSRecord{
 		Host: d.Get("host").(string),
 		Type: d.Get("type").(string),
@@ -133,47 +140,67 @@ func resourceRecordCreate(ctx context.Context, d *schema.ResourceData, meta inte
 		record.SetTtl(int32(v.(int)))
 	}
 
-	if v, ok := d.GetOk("priority"); ok {
-		record.SetPriority(strconv.Itoa(v.(int)))
+	for _, field := range recordTypeFields[strings.ToUpper(record.Type)] {
+		v := strconv.Itoa(d.Get(field).(int))
+		switch field {
+		case "priority":
+			record.SetPriority(v)
+		case "weight":
+			record.SetWeight(v)
+		case "port":
+			record.SetPort(v)
+		case "flags":
+			record.SetFlags(v)
+		case "tag":
+			record.SetTag(v)
+		case "alg":
+			record.SetAlg(v)
+		case "digest":
+			record.SetDigest(v)
+		case "usage":
+			record.SetUsage(v)
+		case "selector":
+			record.SetSelector(v)
+		case "dtype":
+			record.SetDtype(v)
+		}
 	}
 
-	if v, ok := d.GetOk("weight"); ok {
-		record.SetWeight(strconv.Itoa(v.(int)))
+	return record
+}
+
+// flattenRecordFields returns the type-specific fields of a DNS record as
+// integers. Fields not returned by the API are reported as 0.
+func flattenRecordFields(record domeneshop.DNSRecord) map[string]int {
+	values := map[string]string{
+		"priority": record.GetPriority(),
+		"weight":   record.GetWeight(),
+		"port":     record.GetPort(),
+		"flags":    record.GetFlags(),
+		"tag":      record.GetTag(),
+		"alg":      record.GetAlg(),
+		"digest":   record.GetDigest(),
+		"usage":    record.GetUsage(),
+		"selector": record.GetSelector(),
+		"dtype":    record.GetDtype(),
 	}
 
-	if v, ok := d.GetOk("port"); ok {
-		record.SetPort(strconv.Itoa(v.(int)))
+	result := make(map[string]int, len(values))
+	for k, v := range values {
+		i, _ := strconv.Atoi(v)
+		result[k] = i
 	}
 
-	if v, ok := d.GetOk("flags"); ok {
-		record.SetFlags(strconv.Itoa(v.(int)))
-	}
+	return result
+}
 
-	if v, ok := d.GetOk("tag"); ok {
-		record.SetTag(strconv.Itoa(v.(int)))
-	}
+func resourceRecordCreate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
+	client := meta.(*apiClient).client
+	auth := meta.(*apiClient).authContext(ctx)
 
-	if v, ok := d.GetOk("alg"); ok {
-		record.SetAlg(strconv.Itoa(v.(int)))
-	}
+	domainID := int32(d.Get("domain_id").(int))
 
-	if v, ok := d.GetOk("digest"); ok {
-		record.SetDigest(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("usage"); ok {
-		record.SetUsage(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("selector"); ok {
-		record.SetSelector(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("dtype"); ok {
-		record.SetDtype(strconv.Itoa(v.(int)))
-	}
-
-	resp, _, err := client.DnsApi.CreateRecord(auth, domainID).DNSRecord(record).Execute()
+	resp, _, err := client.DnsApi.CreateRecord(auth, domainID).DNSRecord(expandRecord(d)).Execute()
 	if err.Error() != "" {
 		return diag.Errorf("error creating DNS record: %s %s", err.Error(), err.Body())
 	}
@@ -185,14 +212,17 @@ func resourceRecordCreate(ctx context.Context, d *schema.ResourceData, meta inte
 
 func resourceRecordRead(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
-	recordID, _ := strconv.Atoi(d.Id())
+	recordID, convErr := strconv.Atoi(d.Id())
+	if convErr != nil {
+		return diag.Errorf("error parsing DNS record ID %q: %s", d.Id(), convErr)
+	}
 
 	resp, r, err := client.DnsApi.GetRecord(auth, domainID, int32(recordID)).Execute()
 	if err.Error() != "" {
-		if r.StatusCode == 404 {
+		if r != nil && r.StatusCode == 404 {
 			d.SetId("")
 			return nil
 		}
@@ -205,54 +235,10 @@ func resourceRecordRead(ctx context.Context, d *schema.ResourceData, meta interf
 	d.Set("data", resp.GetData())
 	d.Set("ttl", resp.GetTtl())
 
-	if v, ok := resp.GetPriorityOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("priority", i)
-	}
-
-	if v, ok := resp.GetWeightOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("weight", i)
-	}
-
-	if v, ok := resp.GetPortOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("port", i)
-	}
-
-	if v, ok := resp.GetFlagsOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("flags", i)
-	}
-
-	if v, ok := resp.GetTagOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("tag", i)
-	}
-
-	if v, ok := resp.GetAlgOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("alg", i)
-	}
-
-	if v, ok := resp.GetDigestOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("digest", i)
-	}
-
-	if v, ok := resp.GetUsageOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("usage", i)
-	}
-
-	if v, ok := resp.GetSelectorOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("selector", i)
-	}
-
-	if v, ok := resp.GetDtypeOk(); ok {
-		i, _ := strconv.Atoi(*v)
-		d.Set("dtype", i)
+	for field, value := range flattenRecordFields(resp) {
+		// The keys come from flattenRecordFields, which only returns schema fields.
+		//lintignore:R001
+		d.Set(field, value)
 	}
 
 	return nil
@@ -260,62 +246,15 @@ func resourceRecordRead(ctx context.Context, d *schema.ResourceData, meta interf
 
 func resourceRecordUpdate(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
-	recordID, _ := strconv.Atoi(d.Id())
-
-	record := domeneshop.DNSRecord{
-		Host: d.Get("host").(string),
-		Type: d.Get("type").(string),
-		Data: d.Get("data").(string),
+	recordID, convErr := strconv.Atoi(d.Id())
+	if convErr != nil {
+		return diag.Errorf("error parsing DNS record ID %q: %s", d.Id(), convErr)
 	}
 
-	if v, ok := d.GetOk("ttl"); ok {
-		record.SetTtl(int32(v.(int)))
-	}
-
-	if v, ok := d.GetOk("priority"); ok {
-		record.SetPriority(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("weight"); ok {
-		record.SetWeight(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("port"); ok {
-		record.SetPort(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("flags"); ok {
-		record.SetFlags(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("tag"); ok {
-		record.SetTag(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("alg"); ok {
-		record.SetAlg(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("digest"); ok {
-		record.SetDigest(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("usage"); ok {
-		record.SetUsage(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("selector"); ok {
-		record.SetSelector(strconv.Itoa(v.(int)))
-	}
-
-	if v, ok := d.GetOk("dtype"); ok {
-		record.SetDtype(strconv.Itoa(v.(int)))
-	}
-
-	_, err := client.DnsApi.ModifyRecord(auth, domainID, int32(recordID)).DNSRecord(record).Execute()
+	_, err := client.DnsApi.ModifyRecord(auth, domainID, int32(recordID)).DNSRecord(expandRecord(d)).Execute()
 	if err.Error() != "" {
 		return diag.Errorf("error updating DNS record (ID: %d): %s %s", recordID, err.Error(), err.Body())
 	}
@@ -325,7 +264,7 @@ func resourceRecordUpdate(ctx context.Context, d *schema.ResourceData, meta inte
 
 func resourceRecordDelete(ctx context.Context, d *schema.ResourceData, meta interface{}) diag.Diagnostics {
 	client := meta.(*apiClient).client
-	auth := meta.(*apiClient).auth
+	auth := meta.(*apiClient).authContext(ctx)
 
 	domainID := int32(d.Get("domain_id").(int))
 	recordID, _ := strconv.Atoi(d.Id())
@@ -347,6 +286,10 @@ func resourceRecordImport(d *schema.ResourceData, meta interface{}) ([]*schema.R
 	domainID, err := strconv.Atoi(s[0])
 	if err != nil {
 		return nil, fmt.Errorf("error importing DNS record: Expected domain_id to be integer, got %s", s[0])
+	}
+
+	if _, err := strconv.Atoi(s[1]); err != nil {
+		return nil, fmt.Errorf("error importing DNS record: Expected record_id to be integer, got %s", s[1])
 	}
 
 	d.Set("domain_id", domainID)
