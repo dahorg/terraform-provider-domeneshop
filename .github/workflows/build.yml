@@ -1,8 +1,16 @@
-# Builds, vets and tests the provider on every push and pull request, and
-# checks that the release configuration still produces binaries for every
-# platform. Acceptance tests (which create real DNS records) only run when the
-# DOMENESHOP_* secrets are configured.
-name: Tests
+# Build and release pipeline.
+#
+# Every pull request and push: build, vet, unit tests, a GoReleaser snapshot
+# for every platform, and the acceptance tests (which create real DNS records
+# on DOMENESHOP_DOMAIN and only run when the DOMENESHOP_* settings exist).
+#
+# Every push to main (i.e. every merge) then also releases: the next version
+# is derived from the conventional commit messages since the last v* tag, and
+# release.yml tags, builds, signs and publishes it to the Terraform Registry.
+#   breaking change ("type!:" or "BREAKING CHANGE:") -> minor while < 1.0, else major
+#   feat:                                            -> minor
+#   anything else                                    -> patch
+name: Build and release
 
 on:
   pull_request:
@@ -16,6 +24,12 @@ on:
       - "README.md"
       - "CHANGELOG.md"
   workflow_dispatch:
+
+# Pull requests: a new push cancels the previous run. main: runs queue, so
+# releases never overlap (each one starts from the latest tag).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -133,3 +147,51 @@ jobs:
         env:
           TF_ACC: "1"
         run: go test -v -cover -timeout 30m ./internal/provider/
+
+  version:
+    name: Next version
+    needs: [build, release-check, acceptance]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute next version
+        id: next
+        run: |
+          set -euo pipefail
+          if [ -n "$(git tag --points-at HEAD --list 'v*')" ]; then
+            echo "::notice::HEAD is already tagged; nothing to release."
+            exit 0
+          fi
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || echo v0.0.0)
+          range="$last..HEAD"; [ "$last" = v0.0.0 ] && range=HEAD
+          log=$(git log --format='%s%n%b' "$range")
+          IFS=. read -r major minor patch <<< "${last#v}"
+          if grep -qE '^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:' <<< "$log"; then
+            if [ "$major" -eq 0 ]; then minor=$((minor + 1)); else major=$((major + 1)); minor=0; fi
+            patch=0; bump="breaking"
+          elif grep -qE '^feat(\([^)]*\))?:' <<< "$log"; then
+            minor=$((minor + 1)); patch=0; bump="feature"
+          else
+            patch=$((patch + 1)); bump="patch"
+          fi
+          tag="v$major.$minor.$patch"
+          echo "Last release $last; $bump changes since; releasing $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release
+    needs: version
+    if: needs.version.outputs.tag != ''
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+    secrets: inherit

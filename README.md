@@ -65,12 +65,25 @@ resource "domeneshop_record" "example" {
 
 ## Releasing
 
-Push a tag matching `v*` (e.g. `v0.2.0`) and the `Release` workflow publishes a
-signed GitHub release (zipped binaries for every platform, `SHA256SUMS`, its
-`.sig` and the registry manifest). The Terraform Registry picks up new releases
-automatically.
+Every merge to `main` is released automatically. After the `Build and release`
+workflow's build, snapshot and acceptance jobs pass, it picks the next version
+from the [conventional commit](https://www.conventionalcommits.org/) messages
+since the last `v*` tag, then tags and publishes a signed GitHub release
+(zipped binaries for every platform, `SHA256SUMS`, its `.sig` and the registry
+manifest). The Terraform Registry picks up new releases automatically.
 
-The workflow needs these repository secrets and fails without them:
+| Commits since the last release                    | Version bump                      |
+| ------------------------------------------------- | --------------------------------- |
+| a breaking change (`feat!:`, `BREAKING CHANGE:`)  | minor while below 1.0, then major |
+| at least one `feat:`                              | minor                             |
+| anything else (`fix:`, `ci:`, `docs:`, ...)       | patch                             |
+
+The release notes are generated from those commit messages, so write them (or
+the pull request title, when squash merging) in that format. Merges that only
+touch `README.md` or `CHANGELOG.md` do not trigger a build or a release.
+Pushing a `v*` tag by hand still releases that tag.
+
+The release needs these repository secrets and fails without them:
 
 - `GPG_PRIVATE_KEY`: ASCII-armoured **RSA** private key (the Registry does not
   accept ECC keys such as ed25519) whose public key is added to the `dahorg`
