@@ -21,7 +21,7 @@ func dataSourceRecord() *schema.Resource {
 				Required:    true,
 			},
 			"record_id": {
-				Description: "ID of DNS the record.",
+				Description: "ID of the DNS record.",
 				Type:        schema.TypeInt,
 				Required:    true,
 			},

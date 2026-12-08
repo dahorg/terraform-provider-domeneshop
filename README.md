@@ -7,7 +7,7 @@ Available in the [Terraform Registry](https://registry.terraform.io/providers/da
 ## Requirements
 
 -	[Terraform](https://www.terraform.io/downloads.html) >= 0.13.x
--	[Go](https://golang.org/doc/install) >= 1.16 (CI and releases use the latest stable Go)
+-	[Go](https://golang.org/doc/install) >= 1.26
 
 ## Building The Provider
 

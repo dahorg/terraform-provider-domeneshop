@@ -20,7 +20,7 @@ func resourceForward() *schema.Resource {
 		UpdateContext: resourceForwardUpdate,
 		DeleteContext: resourceForwardDelete,
 		Importer: &schema.ResourceImporter{
-			State: resourceForwardImport,
+			StateContext: resourceForwardImport,
 		},
 
 		Schema: map[string]*schema.Schema{
@@ -136,7 +136,7 @@ func resourceForwardDelete(ctx context.Context, d *schema.ResourceData, meta int
 	return nil
 }
 
-func resourceForwardImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+func resourceForwardImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	s := strings.Split(d.Id(), "/")
 	if len(s) != 2 {
 		return nil, fmt.Errorf("error importing HTTP forward: Expected domain_id/host, got %s", d.Id())
