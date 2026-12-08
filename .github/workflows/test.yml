@@ -90,32 +90,48 @@ jobs:
         terraform:
           - "1.9.*"
           - "1.13.*"
+    # The tests create and delete real DNS records and HTTP forwards on the
+    # domain in DOMENESHOP_DOMAIN. Point it at a domain where that is harmless,
+    # never at a production domain.
+    #   secrets:   DOMENESHOP_TOKEN, DOMENESHOP_SECRET
+    #   variables: DOMENESHOP_DOMAIN (name), DOMENESHOP_DOMAIN_ID (its ID)
     env:
       DOMENESHOP_TOKEN: ${{ secrets.DOMENESHOP_TOKEN }}
       DOMENESHOP_SECRET: ${{ secrets.DOMENESHOP_SECRET }}
-      DOMENESHOP_DOMAIN: ${{ secrets.DOMENESHOP_DOMAIN }}
-      DOMENESHOP_DOMAIN_ID: ${{ secrets.DOMENESHOP_DOMAIN_ID }}
+      DOMENESHOP_DOMAIN: ${{ vars.DOMENESHOP_DOMAIN }}
+      DOMENESHOP_DOMAIN_ID: ${{ vars.DOMENESHOP_DOMAIN_ID }}
     steps:
-      - name: Skip without credentials
-        if: env.DOMENESHOP_TOKEN == ''
-        run: echo "::notice::DOMENESHOP_* secrets are not set; skipping acceptance tests."
+      - name: Check configuration
+        id: check
+        run: |
+          missing=""
+          [ -n "$DOMENESHOP_TOKEN" ] || missing="$missing secret:DOMENESHOP_TOKEN"
+          [ -n "$DOMENESHOP_SECRET" ] || missing="$missing secret:DOMENESHOP_SECRET"
+          [ -n "$DOMENESHOP_DOMAIN" ] || missing="$missing variable:DOMENESHOP_DOMAIN"
+          [ -n "$DOMENESHOP_DOMAIN_ID" ] || missing="$missing variable:DOMENESHOP_DOMAIN_ID"
+          if [ -n "$missing" ]; then
+            echo "::notice::Skipping acceptance tests; not set:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: actions/checkout@v4
-        if: env.DOMENESHOP_TOKEN != ''
+        if: steps.check.outputs.ready == 'true'
 
       - uses: actions/setup-go@v5
-        if: env.DOMENESHOP_TOKEN != ''
+        if: steps.check.outputs.ready == 'true'
         with:
           go-version: stable
 
       - uses: hashicorp/setup-terraform@v3
-        if: env.DOMENESHOP_TOKEN != ''
+        if: steps.check.outputs.ready == 'true'
         with:
           terraform_version: ${{ matrix.terraform }}
           terraform_wrapper: false
 
       - name: Acceptance tests
-        if: env.DOMENESHOP_TOKEN != ''
+        if: steps.check.outputs.ready == 'true'
         env:
           TF_ACC: "1"
         run: go test -v -cover -timeout 30m ./internal/provider/
