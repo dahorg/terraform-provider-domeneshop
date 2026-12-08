@@ -7,7 +7,7 @@ Available in the [Terraform Registry](https://registry.terraform.io/providers/da
 ## Requirements
 
 -	[Terraform](https://www.terraform.io/downloads.html) >= 0.13.x
--	[Go](https://golang.org/doc/install) >= 1.16 (CI and releases use the latest stable Go)
+-	[Go](https://golang.org/doc/install) >= 1.26
 
 ## Building The Provider
 
@@ -109,4 +109,8 @@ $ make testacc
 The following environment variables must be set to run acceptance tests:
 - `DOMENESHOP_TOKEN`
 - `DOMENESHOP_SECRET`
-- `DOMENESHOP_DOMAIN`
+- `DOMENESHOP_DOMAIN`: a domain where creating and deleting test records is harmless (never a production domain)
+
+In CI these come from the `DOMENESHOP_TOKEN` and `DOMENESHOP_SECRET`
+repository secrets and the `DOMENESHOP_DOMAIN` repository variable; the
+acceptance job skips when any of them is missing.

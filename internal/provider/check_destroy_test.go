@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/resource"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 )
 
@@ -70,4 +71,16 @@ func testAccCheckForwardDestroy(s *terraform.State) error {
 	}
 
 	return nil
+}
+
+// testAccImportStateIDWithDomain builds the "<domain_id>/<id>" import ID of a
+// resource from its state.
+func testAccImportStateIDWithDomain(name string) resource.ImportStateIdFunc {
+	return func(s *terraform.State) (string, error) {
+		rs, ok := s.RootModule().Resources[name]
+		if !ok {
+			return "", fmt.Errorf("resource %s not found in state", name)
+		}
+		return fmt.Sprintf("%s/%s", rs.Primary.Attributes["domain_id"], rs.Primary.ID), nil
+	}
 }

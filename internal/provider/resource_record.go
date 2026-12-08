@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/validation"
 	"github.com/innovationnorway/go-domeneshop/api/v0/domeneshop"
 )
 
@@ -20,7 +21,7 @@ func resourceRecord() *schema.Resource {
 		UpdateContext: resourceRecordUpdate,
 		DeleteContext: resourceRecordDelete,
 		Importer: &schema.ResourceImporter{
-			State: resourceRecordImport,
+			StateContext: resourceRecordImport,
 		},
 
 		Schema: map[string]*schema.Schema{
@@ -37,10 +38,11 @@ func resourceRecord() *schema.Resource {
 				ForceNew:    true,
 			},
 			"type": {
-				Description: "The type of the record. Possible values are: `A`, `AAAA`, `ANAME`, `CNAME`, `DS`, `MX`, `NS`, `SRV`, `TXT`, `TLSA`.",
-				Type:        schema.TypeString,
-				Required:    true,
-				ForceNew:    true,
+				Description:      "The type of the record, in upper case. Possible values are: `A`, `AAAA`, `ANAME`, `CAA`, `CNAME`, `DS`, `MX`, `NS`, `SRV`, `TLSA`, `TXT`.",
+				Type:             schema.TypeString,
+				Required:         true,
+				ForceNew:         true,
+				ValidateDiagFunc: validation.ToDiagFunc(validation.StringInSlice(recordTypes, false)),
 			},
 			"data": {
 				Description: "The value of the record.",
@@ -48,10 +50,11 @@ func resourceRecord() *schema.Resource {
 				Required:    true,
 			},
 			"ttl": {
-				Description: "TTL of DNS record in seconds.",
-				Type:        schema.TypeInt,
-				Optional:    true,
-				Computed:    true,
+				Description:      "TTL of DNS record in seconds. Must be a multiple of 60.",
+				Type:             schema.TypeInt,
+				Optional:         true,
+				Computed:         true,
+				ValidateDiagFunc: validation.ToDiagFunc(validation.All(validation.IntAtLeast(60), validation.IntDivisibleBy(60))),
 			},
 			"priority": {
 				Description: "MX/SRV record priority, also known as preference. Lower values are usually preferred first, but this is not guaranteed",
@@ -116,6 +119,11 @@ func resourceRecord() *schema.Resource {
 		},
 	}
 }
+
+// recordTypes are the DNS record types supported by the Domeneshop API. The
+// API returns them in upper case, so other spellings would cause a permanent
+// diff (and, since type forces a new resource, a replacement on every apply).
+var recordTypes = []string{"A", "AAAA", "ANAME", "CAA", "CNAME", "DS", "MX", "NS", "SRV", "TLSA", "TXT"}
 
 // recordTypeFields lists the type-specific fields that apply to each record
 // type. These are always sent to the API (including zero values, such as an
@@ -277,7 +285,7 @@ func resourceRecordDelete(ctx context.Context, d *schema.ResourceData, meta inte
 	return nil
 }
 
-func resourceRecordImport(d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
+func resourceRecordImport(ctx context.Context, d *schema.ResourceData, meta interface{}) ([]*schema.ResourceData, error) {
 	s := strings.Split(d.Id(), "/")
 	if len(s) != 2 {
 		return nil, fmt.Errorf("error importing DNS record: Expected domain_id/record_id, got %s", d.Id())

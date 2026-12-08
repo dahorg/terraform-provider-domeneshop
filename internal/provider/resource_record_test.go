@@ -202,10 +202,7 @@ func TestAccResourceRecord_TLSA(t *testing.T) {
 }
 
 func TestAccResourceRecord_RoundTrip(t *testing.T) {
-	domainID := os.Getenv("DOMENESHOP_DOMAIN_ID")
-	if domainID == "" {
-		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)
-	}
+	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandomWithPrefix("test")
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
@@ -213,13 +210,13 @@ func TestAccResourceRecord_RoundTrip(t *testing.T) {
 		CheckDestroy:      testAccCheckRecordDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccResourceRecordImportConfig(domainID, host),
+				Config: testAccResourceRecordImportConfig(domain, host),
 			},
 			{
-				ResourceName:        "domeneshop_record.test",
-				ImportStateIdPrefix: fmt.Sprintf("%s/", domainID),
-				ImportState:         true,
-				ImportStateVerify:   true,
+				ResourceName:      "domeneshop_record.test",
+				ImportStateIdFunc: testAccImportStateIDWithDomain("domeneshop_record.test"),
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})
@@ -316,8 +313,12 @@ resource "domeneshop_record" "test" {
 
 func testAccResourceRecordImportConfig(domain string, host string) string {
 	return fmt.Sprintf(`
+data "domeneshop_domain" "test" {
+  domain = "%s"
+}
+
 resource "domeneshop_record" "test" {
-  domain_id = %s
+  domain_id = data.domeneshop_domain.test.domain_id
   host      = "%s"
   type      = "CNAME"
   data      = "example.com."

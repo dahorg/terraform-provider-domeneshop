@@ -33,6 +33,28 @@ func TestAccDataSourceDomain_basic(t *testing.T) {
 	})
 }
 
+func TestAccDataSourceDomain_byName(t *testing.T) {
+	domain := os.Getenv("DOMENESHOP_DOMAIN")
+	resource.Test(t, resource.TestCase{
+		PreCheck:          func() { testAccPreCheck(t) },
+		ProviderFactories: providerFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: fmt.Sprintf(`
+data "domeneshop_domain" "test" {
+  domain = "%s"
+}
+`, domain),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("data.domeneshop_domain.test", "domain", domain),
+					resource.TestCheckResourceAttrSet("data.domeneshop_domain.test", "domain_id"),
+					resource.TestCheckResourceAttrSet("data.domeneshop_domain.test", "status"),
+				),
+			},
+		},
+	})
+}
+
 func testAccDataSourceDomainConfig(domain string) string {
 	return fmt.Sprintf(`
 data "domeneshop_domains" "test" {

@@ -2,7 +2,7 @@ name: Terraform provider lint
 
 # Runs tfproviderlint with Go directly rather than through the Docker-based
 # bflad/tfproviderlint-github-action, whose container cannot read the git
-# checkout ("error obtaining VCS status"). Go is pinned to 1.24 because
+# checkout ("error obtaining VCS status"). Go is pinned to 1.26 because
 # tfproviderlint v0.31.0 cannot load packages built by newer Go releases.
 on:
   push:
@@ -28,7 +28,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.26"
 
       - name: tfproviderlint
         run: go run github.com/bflad/tfproviderlint/cmd/tfproviderlint@v0.31.0 ./...
