@@ -40,10 +40,7 @@ func TestAccResourceForward_basic(t *testing.T) {
 }
 
 func TestAccResourceForward_RoundTrip(t *testing.T) {
-	domainID := os.Getenv("DOMENESHOP_DOMAIN_ID")
-	if domainID == "" {
-		t.Skip(`Skipping test because "DOMENESHOP_DOMAIN_ID" is not set`)
-	}
+	domain := os.Getenv("DOMENESHOP_DOMAIN")
 	host := acctest.RandString(6)
 	resource.Test(t, resource.TestCase{
 		PreCheck:          func() { testAccPreCheck(t) },
@@ -51,13 +48,13 @@ func TestAccResourceForward_RoundTrip(t *testing.T) {
 		CheckDestroy:      testAccCheckForwardDestroy,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccResourceForwardImportConfig(domainID, host),
+				Config: testAccResourceForwardImportConfig(domain, host),
 			},
 			{
-				ResourceName:        "domeneshop_forward.test",
-				ImportStateIdPrefix: fmt.Sprintf("%s/", domainID),
-				ImportState:         true,
-				ImportStateVerify:   true,
+				ResourceName:      "domeneshop_forward.test",
+				ImportStateIdFunc: testAccImportStateIDWithDomain("domeneshop_forward.test"),
+				ImportState:       true,
+				ImportStateVerify: true,
 			},
 		},
 	})
@@ -79,8 +76,12 @@ resource "domeneshop_forward" "test" {
 
 func testAccResourceForwardImportConfig(domain string, host string) string {
 	return fmt.Sprintf(`
+data "domeneshop_domain" "test" {
+  domain = "%s"
+}
+
 resource "domeneshop_forward" "test" {
-  domain_id = %s
+  domain_id = data.domeneshop_domain.test.domain_id
   host      = "%s"
   url       = "https://example.com/"
 }

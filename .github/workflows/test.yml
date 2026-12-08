@@ -94,12 +94,11 @@ jobs:
     # domain in DOMENESHOP_DOMAIN. Point it at a domain where that is harmless,
     # never at a production domain.
     #   secrets:   DOMENESHOP_TOKEN, DOMENESHOP_SECRET
-    #   variables: DOMENESHOP_DOMAIN (name), DOMENESHOP_DOMAIN_ID (its ID)
+    #   variables: DOMENESHOP_DOMAIN (domain name, e.g. elementsint.no)
     env:
       DOMENESHOP_TOKEN: ${{ secrets.DOMENESHOP_TOKEN }}
       DOMENESHOP_SECRET: ${{ secrets.DOMENESHOP_SECRET }}
       DOMENESHOP_DOMAIN: ${{ vars.DOMENESHOP_DOMAIN }}
-      DOMENESHOP_DOMAIN_ID: ${{ vars.DOMENESHOP_DOMAIN_ID }}
     steps:
       - name: Check configuration
         id: check
@@ -108,7 +107,6 @@ jobs:
           [ -n "$DOMENESHOP_TOKEN" ] || missing="$missing secret:DOMENESHOP_TOKEN"
           [ -n "$DOMENESHOP_SECRET" ] || missing="$missing secret:DOMENESHOP_SECRET"
           [ -n "$DOMENESHOP_DOMAIN" ] || missing="$missing variable:DOMENESHOP_DOMAIN"
-          [ -n "$DOMENESHOP_DOMAIN_ID" ] || missing="$missing variable:DOMENESHOP_DOMAIN_ID"
           if [ -n "$missing" ]; then
             echo "::notice::Skipping acceptance tests; not set:$missing"
             echo "ready=false" >> "$GITHUB_OUTPUT"

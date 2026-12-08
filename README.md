@@ -110,8 +110,7 @@ The following environment variables must be set to run acceptance tests:
 - `DOMENESHOP_TOKEN`
 - `DOMENESHOP_SECRET`
 - `DOMENESHOP_DOMAIN`: a domain where creating and deleting test records is harmless (never a production domain)
-- `DOMENESHOP_DOMAIN_ID`: the ID of that domain
 
 In CI these come from the `DOMENESHOP_TOKEN` and `DOMENESHOP_SECRET`
-repository secrets and the `DOMENESHOP_DOMAIN` and `DOMENESHOP_DOMAIN_ID`
-repository variables; the acceptance job skips when any of them is missing.
+repository secrets and the `DOMENESHOP_DOMAIN` repository variable; the
+acceptance job skips when any of them is missing.
